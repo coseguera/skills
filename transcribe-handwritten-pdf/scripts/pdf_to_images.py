@@ -33,7 +33,7 @@ def check_dependencies():
         sys.exit(1)
 
 def convert_pdf(pdf_path, output_dir, dpi=200, max_dim=2000, quality=85):
-    from pdf2image import convert_from_path
+    from pdf2image import convert_from_path, pdfinfo_from_path
     from PIL import Image
 
     if not os.path.isfile(pdf_path):
@@ -43,29 +43,42 @@ def convert_pdf(pdf_path, output_dir, dpi=200, max_dim=2000, quality=85):
     os.makedirs(output_dir, exist_ok=True)
 
     try:
-        pages = convert_from_path(pdf_path, dpi=dpi)
+        info = pdfinfo_from_path(pdf_path)
+        total = info["Pages"]
     except Exception as e:
-        print(f"Error converting PDF: {e}", file=sys.stderr)
+        print(f"Error reading PDF info: {e}", file=sys.stderr)
         sys.exit(1)
 
-    if not pages:
+    if total == 0:
         print("Error: PDF has zero pages.", file=sys.stderr)
         sys.exit(1)
 
-    total = len(pages)
     pad = len(str(total))
+    batch_size = 10
 
-    for i, page in enumerate(pages, 1):
-        w, h = page.size
-        if max(w, h) > max_dim:
-            ratio = max_dim / max(w, h)
-            page = page.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
+    for batch_start in range(1, total + 1, batch_size):
+        batch_end = min(batch_start + batch_size - 1, total)
+        try:
+            pages = convert_from_path(
+                pdf_path, dpi=dpi,
+                first_page=batch_start, last_page=batch_end
+            )
+        except Exception as e:
+            print(f"Error converting pages {batch_start}-{batch_end}: {e}", file=sys.stderr)
+            sys.exit(1)
 
-        filename = f"page_{str(i).zfill(pad)}.jpg"
-        filepath = os.path.join(output_dir, filename)
-        page.save(filepath, "JPEG", quality=quality)
-        size_kb = os.path.getsize(filepath) / 1024
-        print(f"  [{i}/{total}] {filename} ({size_kb:.0f} KB)")
+        for j, page in enumerate(pages):
+            page_num = batch_start + j
+            w, h = page.size
+            if max(w, h) > max_dim:
+                ratio = max_dim / max(w, h)
+                page = page.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
+
+            filename = f"page_{str(page_num).zfill(pad)}.jpg"
+            filepath = os.path.join(output_dir, filename)
+            page.save(filepath, "JPEG", quality=quality)
+            size_kb = os.path.getsize(filepath) / 1024
+            print(f"  [{page_num}/{total}] {filename} ({size_kb:.0f} KB)")
 
     print(f"\nConverted {total} pages to {output_dir}/")
 
