@@ -15,3 +15,13 @@ Transcribe scanned handwritten PDF pages into clean, faithful markdown. Handles 
 - Resumes interrupted transcriptions automatically
 
 **Dependencies:** Python 3, `pdf2image`, `Pillow`, `poppler`
+
+### [update-llm-wiki](./update-llm-wiki/)
+
+Read source materials — book transcripts, standalone resource articles, and other references — and synthesize them into the LLM Wiki, a structured, cross-referenced knowledge base.
+
+**Features:**
+- Synthesizes book summaries and resource articles into wiki pages
+- Maintains cross-referenced concept, author, and topic pages
+- Automatically updates index, sources registry, and cross-links
+- Merges new perspectives into existing pages without overwriting
